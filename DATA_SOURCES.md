@@ -1,6 +1,6 @@
 # データ出典・取得URL・リフレッシュ手順（DATA_SOURCES.md）
 
-`data/cities_all.csv`（全国1,741基礎自治体 × 66列）のすべての一次出典URL、e-Stat統計ダッシュボードの指標コード対応表、および定期リフレッシュ・品質検証手順をまとめたメンテナンスドキュメントです。
+`data/cities_all.csv`（全国1,741基礎自治体 × 71列）のすべての一次出典URL、e-Stat統計ダッシュボードの指標コード対応表、および定期リフレッシュ・品質検証手順をまとめたメンテナンスドキュメントです。
 
 ---
 
@@ -14,6 +14,11 @@ python3 scripts/fetch_opendata_all.py
 
 # 2) 件数・47都道府県・欠損ゼロ・推計整合性・エンジン動作を自動検証
 python3 scripts/validate_data.py
+
+# 3) 71列以外の公式統計（全5,128指標カタログ data/estat_catalog.csv）からオンデマンド追加取得
+python3 scripts/fetch_estat_extra.py themes
+python3 scripts/fetch_estat_extra.py search "<キーワード>" --rank 4
+python3 scripts/fetch_estat_extra.py fetch <IndicatorCode>
 ```
 
 > **仕組み**：`scripts/fetch_opendata_all.py` は各市区町村指標について代表自治体で最新年次（`@time`）を自動プローブしたうえで `RegionalRank=4` バルク取得を行うため、新しい年度データが公開されるとコード修正なしで自動的に最新年次へ切り替わります。
@@ -63,6 +68,7 @@ python3 scripts/validate_data.py
 | **気候** | `sunshine_hours_yr`, `snow_days_yr`, `avg_temp_c`, `climate_source` | `0102020200000010010` <br> `0102020100000010040` <br> `0102010000000010010` | `Rank=3` (都道府県) | 年間日照時間・雪日数・年平均気温（主要9都市は気象庁平年値で上書き） |
 | **受容・人口動態** | `inmigration_rate_pct`, `outmigration_rate_pct`, `net_migration_rate_pct`, `jp_net_migration_rate_pct`, `natural_change_rate_pct`, `migration_year`, `foreign_per_100k` | `0204010000000010020` / `0204020000000010020`（総転入・総転出）<br> `0204010000000010010` / `0204020000000010010`（日本人転入・転出）<br> `0203010000000010000` / `0203020000000010000`（出生数・死亡数）<br> `0201100001000010008`（外国人人口） | `Rank=4` + `Rank=3` | 住民基本台帳人口移動報告（2024年確定）による社会増減（総／日本人別）＋ 人口動態統計（2025年）による自然増減。社人研推計とのモメンタム乖離（リスク評価）に活用 |
 | **生活時間** | `work_min_day`, `sleep_min_day` | `1203150201010010010` / `1203150202010010010` <br> `1203140101010010010` / `1203140102010010010` | `Rank=3` (都道府県) | 社会生活基本調査 男女別の仕事時間・睡眠時間（分/日） |
+| **年代×男女コーホート（2020→2025）** | `sex_ratio_20_34`, `cohort_f_25to30_pct`, `cohort_f_30to35_pct`, `cohort_child_25to39_pct`, `cohort_senior_55to60_pct` | 男：`0201010120000010050`〜`0080`, `0120`, `0130` <br> 女：`0201010220000010050`〜`0080`, `0120`, `0130` | `Rank=4` (市区町村) | 2020・2025年国勢調査の5歳階級×男女別人口から算出。20〜34歳男女比（婚活需給）・適齢期女性の純移動・子育て層（25〜39歳）ドーナツ化・定年期（55〜60歳）移動を可視化 |
 
 ---
 

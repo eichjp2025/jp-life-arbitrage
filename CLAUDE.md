@@ -22,10 +22,17 @@ python3 cli.py tree --age 40 --married --children 1 --gross-p 700 --gross-s 300 
 
 # ローカルWeb UI起動（ブラウザで見たい場合）
 python3 webapp/server.py
+
+# 5,128公式統計カタログから追加指標を検索・オンデマンド取得
+python3 scripts/fetch_estat_extra.py themes
+python3 scripts/fetch_estat_extra.py search "空き家" --rank 4
+python3 scripts/fetch_estat_extra.py fetch 1302070100000110010
 ```
 
 ## 重要な注意点
 - ユーザーの条件を聞かずにサンプル自治体や固定プロフィールで決め打ち実行しないこと。
+- `data/cities_all.csv`（1,741自治体×71公式統計）と `data/estat_catalog.csv`（5,128公式統計カタログ）は同梱済みのため初回ダウンロード不要で即開始できる。71列にない統計（課税所得・空き家率・持ち家率・失業率・婚姻件数・保育/学校・老後施設等）が役立つ場面では、候補を提示して `scripts/fetch_estat_extra.py fetch` でオンデマンド追加取得すること。
 - 推測で家賃・賃金・順位・将来の純資産を捏造しないこと。必ず `cli.py` の出力を根拠にする。
-- 常に「名目純資産」だけでなく「2026年実質現在価値（インフレ調整後）」「最低現金（破綻有無）」「1日自由時間（2〜5h逆U字）」「総合幸福スコア」を並べてバランスよく議論する。
+- `cli.py` の固定7分岐に収まらない固有条件（週1〜2出社継続、転職、妻だけ地場勤務、通勤沿線候補、隣町ドーナツ化、子2人耐性等）は、`webapp/engine.py` と `model/wellbeing_model.py` の関数を `import` した一時Pythonスクリプトで自由に試行錯誤して検証すること（詳細は [AGENTS.md](./AGENTS.md)）。
+- 常に「名目純資産」だけでなく「2026年実質現在価値（インフレ調整後）」「最低現金（破綻有無）」「1日自由時間（2〜5h逆U字）」「総合幸福スコア」「20〜34歳男女比・世代別移動」を並べてバランスよく議論する。
 - `rent_source == "pref_est"`（小規模町村の推計家賃）やモデル外の定性リスク（配偶者のキャリア・同居ストレス・RTO・津波/洪水ハザード）は必ず明示する。

@@ -31,7 +31,7 @@ def main() -> None:
     assert len(rows) == 1741, f"Expected 1741 municipalities, got {len(rows)}"
     assert len(set(codes)) == 1741, "Duplicate muni_code found"
     assert len(prefs) == 47, f"Expected 47 prefectures, got {len(prefs)}"
-    assert len(rows[0]) == 66, f"Expected 66 columns, got {len(rows[0])}"
+    assert len(rows[0]) == 71, f"Expected 71 columns, got {len(rows[0])}"
 
     # 2. 政令市行政区の混入ゼロ・空セル/NaNゼロ
     ward_leaks = [r for r in rows if not r["muni_code"].startswith("131") and "区" in r["city_name"]]
@@ -48,6 +48,7 @@ def main() -> None:
     for r in rows:
         assert int(r["pop_2025"]) > 0, f"Invalid pop_2025: {r['muni_code']}"
         assert float(r["rent_per_tatami"]) > 500, f"Invalid rent: {r['muni_code']}"
+        assert 40.0 <= float(r["sex_ratio_20_34"]) <= 250.0, f"Invalid sex_ratio_20_34: {r['muni_code']}"
         sc = wb.city_objective_scores(r)
         for k in ("sust", "r3_infra", "r4_safety", "r5_openness"):
             assert 0.0 <= sc[k] <= 100.0, f"Out-of-range score {k}={sc[k]} for {r['muni_code']}"
@@ -79,10 +80,16 @@ def main() -> None:
 
     rent_cnt = Counter(r["rent_source"] for r in rows)
     clim_cnt = Counter(r["climate_source"] for r in rows)
+    cat_path = ROOT / "data" / "estat_catalog.csv"
+    assert cat_path.is_file(), f"Catalog CSV not found: {cat_path}"
+    cat_rows = list(csv.DictReader(cat_path.open(encoding="utf-8")))
+    cat_r4 = sum(1 for r in cat_rows if "4" in r["ranks"].split(","))
+    assert len(cat_rows) >= 4500 and cat_r4 >= 1000, f"Unexpected catalog size: total={len(cat_rows)}, r4={cat_r4}"
     print(
         f"OK: validated {len(rows)} municipalities ({len(prefs)} prefs, {len(rows[0])} cols, 0 empty) | "
         f"rent_muni={rent_cnt['muni']}, rent_pref_est={rent_cnt['pref_est']} | "
-        f"climate_jma={clim_cnt['jma_city']} | rank_1741={rk_ms:.1f}ms | 6 personas & 7 addr checks PASSED"
+        f"climate_jma={clim_cnt['jma_city']} | catalog={len(cat_rows):,}(muni={cat_r4:,}) | "
+        f"rank_1741={rk_ms:.1f}ms | 6 personas & 7 addr checks PASSED"
     )
 
 

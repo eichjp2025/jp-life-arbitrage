@@ -44,6 +44,7 @@ def cmd_address(args: argparse.Namespace) -> None:
     print(f"照合: {res['match_note']}")
     print(f"人口推移: {m['pop_2025']:,}人 → 2035年 {m['pop_2035']:,}人({m['pop_chg35']:+.1f}%) → 2065年外挿 {m['pop_2065']:,}人({m['pop_chg65']:+.1f}%)")
     print(f"人口動態実績: 日本人純移動 {m['jp_net_migration_rate_pct']:+.2f}% / 総純移動 {m['net_migration_rate_pct']:+.2f}% / 自然増減 {m['natural_change_rate_pct']:+.2f}% → 実績年率 {m['actual_pop_yr_pct']:+.2f}% vs 社人研 {m['ipss_pop_yr_pct']:+.2f}%（乖離 {m['momentum_gap_pct']:+.2f}pt）")
+    print(f"世代別動態(2020→2025): 20〜34歳男女比 {m['sex_ratio_20_34']} / 25→30女 {m['cohort_f_25to30_pct']:+.1f}% / 30→35女 {m['cohort_f_30to35_pct']:+.1f}% / 子育て層(25-39) {m['cohort_child_25to39_pct']:+.1f}% / 定年期(55-60) {m['cohort_senior_55to60_pct']:+.1f}%")
     print(f"1畳家賃: {res['rent_per_tatami']:,}円 ({'実測' if res['rent_source']=='muni' else '同県基準推計'}) / 財政力: {m['fiscal_idx']}")
     print(f"5客観スコア(全国{res['total_cities']:,}自治体中): 街便利さ {sc['r3_infra']}({sc['r3_rank']:,}位) / 安全・気候 {sc['r4_safety']}({sc['r4_rank']:,}位) / 受容性 {sc['r5_openness']}({sc['r5_rank']:,}位) / 持続力 {sc['sust']}({sc['sust_rank']:,}位)")
     print(f"医療・社保: 医師 {m['doctors_per_100k']}/10万人({m['doctors_rank']:,}位) / 国保医療費 {m['nhi_med_man']}万円({m['nhi_rank']:,}位) / 第9期介護 {m['ltc_base_yen']:,}円/月")

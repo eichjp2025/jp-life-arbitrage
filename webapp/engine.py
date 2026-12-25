@@ -102,6 +102,7 @@ for _r in RAW_ROWS:
     _mom_gap = _actual_yr - _ipss_yr
     _depop_drag_max = min(0.06, max(0.0, (-_pop_chg65 - 35.0) * 0.002))
     _land_chg = float(_r["land_price_chg_pref_pct"])
+    _is_tokyo_island = (_r["pref_name"] == "東京都") and (int(_mc) >= 13361)
     CITY_NUM[_mc] = {
         "muni_code": _mc,
         "city_name": _r["city_name"],
@@ -130,17 +131,23 @@ for _r in RAW_ROWS:
         "cars_s": int(_r["default_cars_single"]),
         "cars_f": int(_r["default_cars_family"]),
         "clim_yr": float(_r["climate_energy_monthly_yen"]) * 12.0,
-        "rt_yen": float(_r["shinkansen_rt_tokyo_yen"]),
+        "rt_yen": 30000.0 if _is_tokyo_island else float(_r["shinkansen_rt_tokyo_yen"]),
         "comm_rt": float(_r["commute_rt_min"]),
         "sleep_m": float(_r["sleep_min_day"]),
         "work_m": float(_r["work_min_day"]),
         "nhi_idx": 1.0 + (float(_r["nhi_med_per_person_yen"]) / NHI_NAT_AVG - 1.0) * 0.70,
         "ltc_m": float(_r["ltc_base_monthly_yen"]),
-        "is_tokyo": _r["pref_name"] == "東京都",
-        "is_juken_pref": _r["pref_name"] in ("東京都", "神奈川県"),
+        "is_tokyo": (_r["pref_name"] == "東京都") and (not _is_tokyo_island),
+        "is_tokyo_island": _is_tokyo_island,
+        "is_juken_pref": ((_r["pref_name"] == "東京都") and (not _is_tokyo_island)) or (_r["pref_name"] == "神奈川県"),
         "is_core23": _r["city_tier"] == "都心23区",
         "m25": float(_r["wage_m25_k"]), "m35": float(_r["wage_m35_k"]), "m55": float(_r["wage_m55_k"]),
         "f25": float(_r["wage_f25_k"]), "f35": float(_r["wage_f35_k"]),
+        "sex_ratio_20_34": float(_r.get("sex_ratio_20_34", 100.0)),
+        "cohort_f_25to30_pct": float(_r.get("cohort_f_25to30_pct", 0.0)),
+        "cohort_f_30to35_pct": float(_r.get("cohort_f_30to35_pct", 0.0)),
+        "cohort_child_25to39_pct": float(_r.get("cohort_child_25to39_pct", 0.0)),
+        "cohort_senior_55to60_pct": float(_r.get("cohort_senior_55to60_pct", 0.0)),
     }
 
 TOKYO_NUM = CITY_NUM[TOKYO_REF["muni_code"]]
@@ -683,6 +690,11 @@ def analyze_address(payload: dict) -> dict:
             "nhi_med_man": round(int(r["nhi_med_per_person_yen"]) / 1e4, 1),
             "nhi_rank": RANK_MAPS["nhi_cheap"][mc],
             "ltc_base_yen": int(r["ltc_base_monthly_yen"]),
+            "sex_ratio_20_34": cnum["sex_ratio_20_34"],
+            "cohort_f_25to30_pct": cnum["cohort_f_25to30_pct"],
+            "cohort_f_30to35_pct": cnum["cohort_f_30to35_pct"],
+            "cohort_child_25to39_pct": cnum["cohort_child_25to39_pct"],
+            "cohort_senior_55to60_pct": cnum["cohort_senior_55to60_pct"],
         },
         "strengths": strengths, "cautions": cautions, "gsi": gsi, "share_text": share_text,
     }
@@ -827,7 +839,12 @@ def rank_cities(payload: dict) -> dict:
         days = 0.0 if (is_senior or is_fire or ((not is_base) and work_mode == "remote")) else (1.0 if ((not is_base) and work_mode == "hybrid_w1_self") else (3.0 if is_base else 4.0))
         eff_c = cn["comm_rt"] * (0.65 if cn["is_core23"] else 1.0)
         if (not is_base) and work_mode == "hybrid_w1_self" and not cn["is_tokyo"]:
-            eff_c = max(eff_c, 110.0)
+            if cn["is_tokyo_island"]:
+                eff_c = max(eff_c, 360.0)
+            elif cn["rt_yen"] >= 15000.0:
+                eff_c = max(eff_c, 220.0)
+            else:
+                eff_c = max(eff_c, 110.0)
         fh, has_p = wb.calc_daily_free_hours(
             cn["sleep_m"], cn["work_m"], eff_c, days,
             "side_fire" if is_fire else work_mode, age0, married, ch_ages_5,
@@ -855,7 +872,7 @@ def rank_cities(payload: dict) -> dict:
     results = []
     for cn in CITY_NUM.values():
         mc = cn["muni_code"]
-        if area != "all" and mc != base_code:
+        if area != "all":
             if area == "tokyo" and cn["pref_name"] != "東京都":
                 continue
             elif area == "kanagawa" and cn["pref_name"] != "神奈川県":
@@ -925,6 +942,7 @@ def rank_cities(payload: dict) -> dict:
 
     for x in results[:30]:
         _add_sc(x)
+    _add_sc({**base_ev, "delta_nw_man": 0})
     for x in results:
         if x["is_base"] or x["muni_code"] == best_money["muni_code"] or x["muni_code"] in landmark_codes or x["pop_2025"] >= 350_000:
             _add_sc(x)
@@ -989,7 +1007,7 @@ def simulate_life_tree(payload: dict) -> dict:
         bid: str, label: str, tag: str,
         to_code: str | None = None, wm: str = "office_tokyo", mv_age: int = 99,
         branch_job: str = job_type, juken: bool = juken_on,
-        buy: bool = False, buy_mult: float = 1.0, rate_hike_age: int = 99,
+        buy: bool = False, buy_mult: float = 1.0, buy_age: int = 0, rate_hike_age: int = 99,
         side_yr: float = 0.0, p_sup: bool = False, rto_a: int = 99,
         fire_age: int = 99, full_fire_age: int = 99,
         care_quit_age: int = 99, allow_override_m: float | None = None,
@@ -1038,7 +1056,7 @@ def simulate_life_tree(payload: dict) -> dict:
             ot = 0.0
             if eff_marry_age and age == eff_marry_age and not married:
                 married = True
-                sg_init = gs0 if gs0 > 0 else 4_500_000.0
+                sg_init = gs0 if gs0 > 0 else 3_500_000.0
                 s_scale = sg_init / max(0.3, real_wage_curve_num(cn, age, s_gen, True))
                 ot -= 1_500_000.0
             if eff_child_age and age == eff_child_age and married and not children:
@@ -1054,12 +1072,17 @@ def simulate_life_tree(payload: dict) -> dict:
                 side_active = side_yr
                 if wm == "local_job":
                     cur_allow = 0.0
-                if buy:
+                if buy and (buy_age == 0 or buy_age == age):
                     tat = 40.0
                     pr = (cn["rent"] * tat * 1.25 * rinf * 12.0) / cn["cap"] * buy_mult
                     ot -= pr * 0.16
                     owns, h_val, l_bal, l_rem, h_cn = True, pr, pr * 0.90, 420, cn
-            elif buy and to_code is None and age == start_age + 1 and not owns:
+            elif buy and buy_age > 0 and age == buy_age and not owns:
+                tat = 40.0
+                pr = (cn["rent"] * tat * 1.25 * rinf * 12.0) / cn["cap"] * buy_mult
+                ot -= pr * 0.16
+                owns, h_val, l_bal, l_rem, h_cn = True, pr, pr * 0.90, 420, cn
+            elif buy and buy_age == 0 and to_code is None and age == start_age + 1 and not owns:
                 tat = 38.0
                 pr = (cn["rent"] * tat * 1.25 * rinf * 12.0) / cn["cap"] * buy_mult
                 ot -= pr * 0.16
@@ -1250,7 +1273,7 @@ def simulate_life_tree(payload: dict) -> dict:
             run_branch("B2", f"if {move_age}歳で即「{cand_b_lbl}」へ地場転職Uターン{sup_lbl}", "早期・地元B", to_code=cand_b_code, wm="local_job", mv_age=move_age, p_sup=parent_sup, juken=False),
             run_branch("B3", f"if【二段階移住】35歳まで東京で昇給→「{cand_a_lbl}」リモート移住", "35歳二段階", to_code=cand_a_code, wm="remote", mv_age=max(start_age + 3, 35), juken=False),
             run_branch("B4", f"if【二段階Uターン】35歳で「{cand_b_lbl}」リモート＋リノベ{side_lbl}{sup_lbl}", "複合コンボ", to_code=cand_b_code, wm="remote", mv_age=max(start_age + 3, 35), buy=True, buy_mult=0.60, side_yr=side_inc_yr, p_sup=parent_sup, juken=False),
-            run_branch("B5", "if 31歳で「足立区」移動→36歳持家（東京1.83倍カーブ維持）", "都内持家", to_code="13121", wm="office_tokyo", mv_age=max(start_age + 1, 31), buy=True, juken=False),
+            run_branch("B5", f"if 足立区継続→{max(start_age + 2, 36)}歳持家（東京1.83倍カーブ維持）", "都内持家", to_code=None, wm="office_tokyo", buy=True, buy_age=max(start_age + 2, 36), juken=False) if start_code == "13121" else run_branch("B5", f"if {max(start_age + 1, 31)}歳で「足立区」移動→{max(start_age + 2, 36)}歳持家（東京1.83倍カーブ維持）", "都内持家", to_code="13121", wm="office_tokyo", mv_age=max(start_age + 1, 31), buy=True, buy_age=max(start_age + 2, 36), juken=False),
             run_branch("B6", f"if 35歳「小田原市」リモート＋{max(40, rto_age or 40)}歳RTO→週2新幹線", "RTO保険", to_code="14206", wm="remote", mv_age=max(start_age + 3, 35), rto_a=max(40, rto_age or 40), juken=False),
         ]
     elif persona_id == "uc4_35_crossroads" or (33 <= start_age <= 38):

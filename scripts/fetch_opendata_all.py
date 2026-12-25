@@ -320,11 +320,28 @@ def main() -> None:
     inmig_pref_r, _ = fetch_rank_bulk("0204010000000020020", 3)
     for_muni = fetch_muni_latest("0201100001000010008", keep_years=2)
     for_pref, _ = fetch_rank_bulk("0201100001000010008", 3)
-    print("12/13 社会生活基本調査（仕事・睡眠時間 都道府県）取得中...", file=sys.stderr)
+    print("12/14 社会生活基本調査（仕事・睡眠時間 都道府県）取得中...", file=sys.stderr)
     work_m, _ = fetch_rank_bulk("1203150201010010010", 3)
     work_f, _ = fetch_rank_bulk("1203150202010010010", 3)
     sleep_m, _ = fetch_rank_bulk("1203140101010010010", 3)
     sleep_f, _ = fetch_rank_bulk("1203140102010010010", 3)
+
+    print("13/14 国勢調査（2020→2025 5歳階級×男女コーホート人口移動 全国バルク）取得中...", file=sys.stderr)
+    cohort_specs = [
+        ("m_20", "0201010120000010050"), ("m_25", "0201010120000010060"),
+        ("m_30", "0201010120000010070"), ("m_35", "0201010120000010080"),
+        ("m_55", "0201010120000010120"), ("m_60", "0201010120000010130"),
+        ("f_20", "0201010220000010050"), ("f_25", "0201010220000010060"),
+        ("f_30", "0201010220000010070"), ("f_35", "0201010220000010080"),
+        ("f_55", "0201010220000010120"), ("f_60", "0201010220000010130"),
+    ]
+    coh_prev: dict[str, dict[str, float]] = {}
+    coh_curr: dict[str, dict[str, float]] = {}
+    for key, code in cohort_specs:
+        d20, _ = fetch_rank_bulk(code, 4, "2020CY00")
+        d25, _ = fetch_rank_bulk(code, 4, "2025CY00")
+        coh_prev[key] = {k: v.get("2020CY00", 0.0) for k, v in d20.items()}
+        coh_curr[key] = {k: v.get("2025CY00", 0.0) for k, v in d25.items()}
 
     # 都道府県ごとの財政力中央値・下位25%市町村家賃（小規模町村フォールバック用）
     pref_fiscal_med: dict[str, float] = {}
@@ -343,7 +360,7 @@ def main() -> None:
         else:
             pref_rent_q25[pref_id] = latest_val(rent_pref.get(pref_id + "000"))[1] or 2400.0
 
-    print("13/13 全国マスターCSV（cities_all.csv）を生成中...", file=sys.stderr)
+    print("14/14 全国マスターCSV（cities_all.csv）を生成中...", file=sys.stderr)
     rows = []
     rent_exact_cnt = 0
     rent_fallback_cnt = 0
@@ -476,6 +493,24 @@ def main() -> None:
         _, sm_t = latest_val(sleep_m.get(pc))
         _, sf_t = latest_val(sleep_f.get(pc))
 
+        def _coh_pct(pv: float, cv: float) -> float:
+            if pv <= 0:
+                return 0.0
+            return round(max(-60.0, min(150.0, (cv - pv) / pv * 100.0)), 1)
+
+        m2034 = sum(coh_curr[k].get(mc, 0.0) for k in ("m_20", "m_25", "m_30"))
+        f2034 = sum(coh_curr[k].get(mc, 0.0) for k in ("f_20", "f_25", "f_30"))
+        sex_r_2034 = round(max(40.0, min(250.0, m2034 / f2034 * 100.0)), 1) if f2034 > 0 else 100.0
+        coh_f25_30 = _coh_pct(coh_prev["f_25"].get(mc, 0.0), coh_curr["f_30"].get(mc, 0.0))
+        coh_f30_35 = _coh_pct(coh_prev["f_30"].get(mc, 0.0), coh_curr["f_35"].get(mc, 0.0))
+        ch_prev = sum(coh_prev[k].get(mc, 0.0) for k in ("m_20", "m_25", "m_30", "f_20", "f_25", "f_30"))
+        ch_curr = sum(coh_curr[k].get(mc, 0.0) for k in ("m_25", "m_30", "m_35", "f_25", "f_30", "f_35"))
+        coh_child = _coh_pct(ch_prev, ch_curr)
+        coh_sen = _coh_pct(
+            coh_prev["m_55"].get(mc, 0.0) + coh_prev["f_55"].get(mc, 0.0),
+            coh_curr["m_60"].get(mc, 0.0) + coh_curr["f_60"].get(mc, 0.0),
+        )
+
         rows.append({
             "muni_code": mc, "pref_name": pref_name, "city_name": city_name,
             "region_block": block, "city_tier": tier,
@@ -521,6 +556,11 @@ def main() -> None:
             "default_cars_single": cars_s, "default_cars_family": cars_f,
             "climate_energy_monthly_yen": clim, "migration_subsidy_family_yen": sub,
             "shinkansen_rt_tokyo_yen": rt_yen,
+            "sex_ratio_20_34": sex_r_2034,
+            "cohort_f_25to30_pct": coh_f25_30,
+            "cohort_f_30to35_pct": coh_f30_35,
+            "cohort_child_25to39_pct": coh_child,
+            "cohort_senior_55to60_pct": coh_sen,
             "note": " / ".join(notes),
         })
 
