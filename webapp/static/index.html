@@ -1,0 +1,443 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>日本・地理的アービトラージ × 人生分岐シミュレーター</title>
+  <link rel="stylesheet" href="/style.css" />
+</head>
+<body>
+  <header class="app-header">
+    <div class="header-inner">
+      <div class="brand">
+        <span class="brand-icon">🧭</span>
+        <div>
+          <h1>日本・地理的アービトラージ × 人生分岐シミュレーター</h1>
+          <p class="brand-sub">全国1,741自治体 × 60公式統計（総務省・厚労省・社人研）で「お金・時間・街・安全・つながり」を立体比較</p>
+        </div>
+      </div>
+      <div class="header-actions">
+        <span class="badge-pill" id="metaBadge">1,741自治体・60公式指標 読込中...</span>
+        <button class="btn-outline" id="openGlossaryBtn" type="button">📖 用語・計算の仕組みガイド</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+    <!-- ステップ1: 悩み・年代別ペルソナカード（6ユースケース） -->
+    <section class="persona-section">
+      <div class="section-head">
+        <span class="step-tag">STEP 1</span>
+        <h2>いまの悩み・ライフステージに近いシナリオを選ぶ（クリックで条件を自動セット）</h2>
+      </div>
+      <div class="persona-grid" id="personaGrid"></div>
+      <div class="persona-question-bar" id="personaQuestionBar">
+        <span class="q-label">💡 このシナリオで見るべき問い</span>
+        <span id="personaQuestionText">上のカードを選ぶと、代表的な悩みと条件が自動でセットされます。</span>
+      </div>
+    </section>
+
+    <!-- メイン2カラム（PC最適化：左サイドバー340px + 右結果パネル） -->
+    <div class="workspace">
+      <!-- 左パネル：基本4項目 + 折りたたみ詳細設定 -->
+      <aside class="sidebar">
+        <div class="panel">
+          <div class="panel-head">
+            <span class="step-tag">STEP 2</span>
+            <h3>あなたの基本条件</h3>
+          </div>
+
+          <div class="field-row two-col">
+            <div class="field">
+              <label for="inAge">現在の年齢</label>
+              <div class="input-unit">
+                <input id="inAge" type="number" min="20" max="64" value="35" />
+                <span>歳</span>
+              </div>
+            </div>
+            <div class="field">
+              <label>性別 <span class="hint-q" title="都道府県別×男女別×年齢階級別の公式賃金カーブに反映されます">?</span></label>
+              <div class="seg-group" id="genderGroup">
+                <button type="button" class="seg-btn active" data-val="male">男性</button>
+                <button type="button" class="seg-btn" data-val="female">女性</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="field">
+            <label for="inStartCity">いま住んでいる（基準の）街</label>
+            <select id="inStartCity"></select>
+          </div>
+
+          <div class="field">
+            <label for="inGrossP">本人の現在年収（額面）<strong class="val-readout" id="outGrossP">650万円</strong></label>
+            <input id="inGrossP" type="range" min="250" max="2000" step="50" value="650" />
+          </div>
+
+          <div class="field">
+            <label>家族・子どもの想定</label>
+            <div class="pill-group" id="familyGroup">
+              <button type="button" class="pill-btn" data-val="single">独身</button>
+              <button type="button" class="pill-btn" data-val="dinks">夫婦のみ</button>
+              <button type="button" class="pill-btn active" data-val="child1">子1人</button>
+              <button type="button" class="pill-btn" data-val="child2">子2人</button>
+            </div>
+          </div>
+
+          <div class="field">
+            <label>想定する働き方（ランキング基準）</label>
+            <div class="pill-group" id="workModeGroup">
+              <button type="button" class="pill-btn active" data-val="remote">フルリモート</button>
+              <button type="button" class="pill-btn" data-val="hybrid_w1_self">週1出社</button>
+              <button type="button" class="pill-btn" data-val="local_job">地場転職</button>
+              <button type="button" class="pill-btn" data-val="side_fire">サイドFIRE</button>
+            </div>
+          </div>
+
+          <div class="field-row two-col">
+            <div class="field">
+              <label for="inCandA">移住候補 A</label>
+              <select id="inCandA"></select>
+            </div>
+            <div class="field">
+              <label for="inCandB">移住候補 B</label>
+              <select id="inCandB"></select>
+            </div>
+          </div>
+
+          <div class="macro-box">
+            <div class="macro-head">
+              <span>🌏 30〜40年マクロ想定</span>
+              <div class="macro-presets">
+                <button type="button" class="mini-btn macro-preset-btn" data-inv="1.0" data-inf="2.0" data-age="1" title="運用1.0%下限・物価2.0%・将来負担増ON">🐢 保守1%</button>
+                <button type="button" class="mini-btn macro-preset-btn active-macro" data-inv="2.0" data-inf="1.5" data-age="1" title="運用2.0%・物価1.5%・将来負担増ON">⚖️ 標準</button>
+                <button type="button" class="mini-btn macro-preset-btn" data-inv="3.5" data-inf="1.5" data-age="0" title="運用3.5%・物価1.5%・現行制度">📈 積極</button>
+              </div>
+            </div>
+            <div class="field-row two-col" style="margin-bottom:6px;">
+              <div class="field" style="margin-bottom:0;">
+                <label for="inInvRet">運用利回り <span class="hint-q" title="預金・国債等の保守下限1.0%〜株式積極5.0%">?</span></label>
+                <div class="input-unit">
+                  <input id="inInvRet" type="number" min="1.0" max="6.0" step="0.5" value="2.0" />
+                  <span>%/年</span>
+                </div>
+              </div>
+              <div class="field" style="margin-bottom:0;">
+                <label for="inInfRate">インフレ率</label>
+                <div class="input-unit">
+                  <input id="inInfRate" type="number" min="0.0" max="4.0" step="0.5" value="1.5" />
+                  <span>%/年</span>
+                </div>
+              </div>
+            </div>
+            <label class="check-item" style="margin:0;"><input id="inMacroAging" type="checkbox" checked /> 人口減少・年金目減り・介護1.5倍を反映</label>
+          </div>
+
+          <!-- 2段階開示：詳細設定アコーディオン -->
+          <details class="advanced-box" id="advancedDetails">
+            <summary>🔧 詳細条件をカスタマイズ（貯蓄・配偶者・住宅・車・副業・RTO）</summary>
+            <div class="advanced-body">
+              <div class="field-row two-col">
+                <div class="field">
+                  <label for="inAssets">現在の貯蓄・資産</label>
+                  <div class="input-unit">
+                    <input id="inAssets" type="number" min="0" max="30000" step="50" value="800" />
+                    <span>万円</span>
+                  </div>
+                </div>
+                <div class="field">
+                  <label for="inGrossS">配偶者年収</label>
+                  <div class="input-unit">
+                    <input id="inGrossS" type="number" min="0" max="2000" step="50" value="350" />
+                    <span>万円</span>
+                  </div>
+                </div>
+              </div>
+
+              <div class="field-row two-col">
+                <div class="field">
+                  <label for="inMoveAge">移住・転職する年齢</label>
+                  <div class="input-unit">
+                    <input id="inMoveAge" type="number" min="22" max="65" value="37" />
+                    <span>歳</span>
+                  </div>
+                </div>
+                <div class="field">
+                  <label for="inAllowance">東京の住宅手当/社宅</label>
+                  <div class="input-unit">
+                    <input id="inAllowance" type="number" min="0" max="20" step="0.5" value="3" />
+                    <span>万/月</span>
+                  </div>
+                </div>
+              </div>
+
+              <div class="field">
+                <label for="inJobType">職種タイプ（地場転職時の賃金補正）</label>
+                <select id="inJobType">
+                  <option value="standard">標準（都道府県の平均賃金カーブ通り）</option>
+                  <option value="tokyo_premium">IT・金融など東京プレミアム職（地方で減収大）</option>
+                  <option value="uniform_national">公務員・看護師など全国一律職（地方でも維持）</option>
+                  <option value="local_premium">医師・薬剤師など地方高給職（地方で増収）</option>
+                </select>
+              </div>
+
+              <div class="field-row two-col">
+                <div class="field">
+                  <label for="inSideInc">副業・個人事業年収</label>
+                  <div class="input-unit">
+                    <input id="inSideInc" type="number" min="0" max="1000" step="30" value="0" />
+                    <span>万/年</span>
+                  </div>
+                </div>
+                <div class="field">
+                  <label for="inMortgageRate">住宅ローン金利</label>
+                  <div class="input-unit">
+                    <input id="inMortgageRate" type="number" min="0.4" max="4.0" step="0.1" value="1.2" />
+                    <span>%</span>
+                  </div>
+                </div>
+              </div>
+
+              <div class="field-row two-col">
+                <div class="field">
+                  <label for="inCarOverride">地方での車台数</label>
+                  <select id="inCarOverride">
+                    <option value="auto">地域の標準台数（都市0〜1台 / 地方2台）</option>
+                    <option value="max1">駅近等で最大1台に圧縮（老後+1,793万効果）</option>
+                    <option value="zero">車なし（0台・公共交通のみ）</option>
+                  </select>
+                </div>
+                <div class="field">
+                  <label for="inRtoAge">RTO出社回帰の想定年齢</label>
+                  <div class="input-unit">
+                    <input id="inRtoAge" type="number" min="0" max="64" value="43" />
+                    <span>歳</span>
+                  </div>
+                </div>
+              </div>
+
+              <div class="check-list">
+                <label class="check-item"><input id="inJuken" type="checkbox" checked /> 東京・神奈川では中学受験を想定（小5〜高3私立）</label>
+                <label class="check-item"><input id="inBuyHome" type="checkbox" /> ランキング試算を持ち家購入（35年ローン＋10年売却）で計算</label>
+                <label class="check-item"><input id="inParentSup" type="checkbox" /> 候補Bは実家近接・親の支援あり（育児負担減・つながり増）</label>
+              </div>
+            </div>
+          </details>
+
+          <button class="btn-primary full-width" id="runSimBtn" type="button">🔄 この条件でシミュレーション更新</button>
+          <p class="sidebar-note">※ 条件・マクロ想定を変更すると自動再計算。75歳純資産は名目額と「2026年実質現在価値」を併記します。</p>
+        </div>
+      </aside>
+
+      <!-- 右メイン：3タブ切り替え -->
+      <section class="main-area">
+        <nav class="tabs" role="tablist">
+          <button class="tab-btn active" data-tab="tree" role="tab">🌳 人生の分岐ツリー（75歳まで比較）</button>
+          <button class="tab-btn" data-tab="rank" role="tab">🏆 1,741自治体ランキング（価値観スライダー）</button>
+          <button class="tab-btn" data-tab="address" role="tab">🏠 住所・街の住みやすさ詳細カルテ</button>
+        </nav>
+
+        <!-- TAB 1: 人生の分岐ツリー -->
+        <div class="tab-pane active" id="tab-tree">
+          <div class="insight-box" id="treeInsights">計算中...</div>
+
+          <div class="kpi-row" id="treeKpis"></div>
+
+          <div class="panel chart-panel">
+            <div class="panel-head-inline">
+              <h3>📈 年齢別の純資産推移（現在年齢 → 75歳）</h3>
+              <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+                <span class="tag-chip" id="treeMacroTag">マクロ読込中...</span>
+                <button type="button" class="mini-btn" id="copyTreeShareBtn">📋 X / Note用に結果コピー</button>
+              </div>
+            </div>
+            <div id="treeLineChart" class="svg-wrap"></div>
+          </div>
+
+          <div class="panel">
+            <div class="panel-head-inline">
+              <h3>🔀 全分岐ルート比較表（行をクリックすると下に「なぜこの差が出たか」の詳細を表示）</h3>
+              <span class="muted-small">自由時間は2〜5時間/日が幸福度ピーク（2h未満＝時間貧困）</span>
+            </div>
+            <div class="table-wrap">
+              <table class="data-table" id="treeTable">
+                <thead>
+                  <tr>
+                    <th>ルート（ifの選択肢）</th>
+                    <th class="num">65歳純資産</th>
+                    <th class="num">75歳純資産(実質)</th>
+                    <th class="num">基準比(75歳)</th>
+                    <th class="num">最低現金</th>
+                    <th class="num">1日自由時間</th>
+                    <th class="num">A.ゆとり</th>
+                    <th class="num">B.充実</th>
+                    <th class="num">総合幸福</th>
+                  </tr>
+                </thead>
+                <tbody></tbody>
+              </table>
+            </div>
+          </div>
+
+          <div class="panel breakdown-panel" id="breakdownPanel">
+            <div class="panel-head-inline">
+              <h3 id="breakdownTitle">🔍 要因内訳：なぜこの差が出たのか？</h3>
+              <span class="muted-small">基準ルート（いまのまま）に対する累計プラス／マイナス要因</span>
+            </div>
+            <div class="breakdown-grid">
+              <div id="breakdownBars"></div>
+              <div id="breakdownReasons" class="reasons-box"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- TAB 2: 1,741自治体ランキング -->
+        <div class="tab-pane" id="tab-rank">
+          <div class="panel">
+            <div class="panel-head-inline">
+              <h3>🎚️ あなたの価値観スライダー（動かすと全国1,741自治体の順位がリアルタイム変化）</h3>
+              <div class="preset-btns">
+                <button type="button" class="mini-btn" data-w="100,0,0,0,0">💰 資産最大化</button>
+                <button type="button" class="mini-btn" data-w="20,45,10,20,5">⏰ 時間・ゆとり</button>
+                <button type="button" class="mini-btn" data-w="25,20,25,15,15">👶 子育てバランス</button>
+                <button type="button" class="mini-btn" data-w="25,15,25,25,10">🏡 老後安心</button>
+              </div>
+            </div>
+            <div class="slider-grid">
+              <div class="w-slider">
+                <label>💰 資産（お金）<strong id="valWM">35</strong></label>
+                <input id="inWM" type="range" min="0" max="100" step="5" value="35" />
+              </div>
+              <div class="w-slider">
+                <label>⏰ 時間（2〜5h逆U字）<strong id="valWT">20</strong></label>
+                <input id="inWT" type="range" min="0" max="100" step="5" value="20" />
+              </div>
+              <div class="w-slider">
+                <label>🏙️ 街の便利さ・医療<strong id="valWI">20</strong></label>
+                <input id="inWI" type="range" min="0" max="100" step="5" value="20" />
+              </div>
+              <div class="w-slider">
+                <label>🛡️ 安全・気候<strong id="valWS">15</strong></label>
+                <input id="inWS" type="range" min="0" max="100" step="5" value="15" />
+              </div>
+              <div class="w-slider">
+                <label>🤝 つながり・開放性<strong id="valWC">10</strong></label>
+                <input id="inWC" type="range" min="0" max="100" step="5" value="10" />
+              </div>
+            </div>
+            <div class="filter-bar">
+              <label>対象エリア：
+                <select id="inAreaFilter">
+                  <option value="all">全国1,741自治体（47都道府県）</option>
+                  <option value="tokyo">東京都 62市区町村（23区・多摩・島嶼）</option>
+                  <option value="kanagawa">神奈川県 33市町村</option>
+                  <option value="osaka">大阪府 43市町村</option>
+                  <option value="hokkaido">北海道 179市町村</option>
+                  <option value="kanto">関東エリア</option>
+                  <option value="chubu">中部エリア</option>
+                  <option value="kinki">近畿エリア</option>
+                  <option value="tohoku">東北エリア</option>
+                  <option value="chugoku_shikoku">中国・四国エリア</option>
+                  <option value="kyushu">九州・沖縄エリア</option>
+                </select>
+              </label>
+              <label>街の将来体力フィルタ：
+                <select id="inMinSust">
+                  <option value="0">制限なし（全自治体）</option>
+                  <option value="50">持続力50以上（中核都市圏）</option>
+                  <option value="65">持続力65以上（2035年も元気な街のみ）</option>
+                </select>
+              </label>
+            </div>
+          </div>
+
+          <div class="insight-box" id="rankCommentary">読み込み中...</div>
+
+          <div class="panel chart-panel">
+            <div class="panel-head-inline">
+              <h3>📍 散布図：横軸「10年お金の鞘（万円）」× 縦軸「価値観スコア（点）」</h3>
+              <span class="muted-small">右上ほど「お金も残り、価値観にも合う」理想の街（赤＝現在の基準、緑＝1位）</span>
+            </div>
+            <div id="rankScatterChart" class="svg-wrap"></div>
+          </div>
+
+          <div class="panel">
+            <div class="panel-head-inline">
+              <h3 id="rankTableTitle">🏅 上位25自治体ランキング</h3>
+              <span class="muted-small">「カルテ」ボタンでその街の家賃・医療・治安・ハザード詳細へ移動</span>
+            </div>
+            <div class="table-wrap">
+              <table class="data-table" id="rankTable">
+                <thead>
+                  <tr>
+                    <th class="num">順位</th>
+                    <th>自治体</th>
+                    <th class="num">価値観点</th>
+                    <th class="num">10年鞘(基準比)</th>
+                    <th class="num">月額家賃</th>
+                    <th class="num">自由時間</th>
+                    <th class="num">R1資</th>
+                    <th class="num">R2時</th>
+                    <th class="num">R3街</th>
+                    <th class="num">R4安</th>
+                    <th class="num">R5繋</th>
+                    <th class="num">持続力</th>
+                    <th>詳細</th>
+                  </tr>
+                </thead>
+                <tbody></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+        <!-- TAB 3: 住所・街の住みやすさ詳細カルテ -->
+        <div class="tab-pane" id="tab-address">
+          <div class="panel">
+            <div class="panel-head-inline">
+              <h3>🏠 住所または市区町村名を入力して「家賃・ローン・住みやすさ」を深掘り</h3>
+            </div>
+            <div class="addr-search-bar">
+              <input id="inAddress" type="text" value="青森県八戸市" placeholder="全国1,741市区町村に対応 例：青森県むつ市 / 長野県軽井沢町 / 東京都府中市 / 広島県府中市" />
+              <button class="btn-primary" id="searchAddrBtn" type="button">🔍 この住所を詳しく診断</button>
+            </div>
+            <div class="sample-chips">
+              <span class="muted-small">ワンクリック例：</span>
+              <button type="button" class="chip-btn" data-addr="東京都渋谷区道玄坂">渋谷区</button>
+              <button type="button" class="chip-btn" data-addr="東京都武蔵野市">武蔵野市</button>
+              <button type="button" class="chip-btn" data-addr="東京都足立区">足立区</button>
+              <button type="button" class="chip-btn" data-addr="神奈川県小田原市">小田原市</button>
+              <button type="button" class="chip-btn" data-addr="福岡県福岡市博多区">福岡市</button>
+              <button type="button" class="chip-btn" data-addr="北海道札幌市中央区">札幌市</button>
+              <button type="button" class="chip-btn" data-addr="茨城県つくば市">つくば市</button>
+              <button type="button" class="chip-btn" data-addr="青森県八戸市">八戸市</button>
+              <button type="button" class="chip-btn" data-addr="青森県むつ市">むつ市</button>
+              <button type="button" class="chip-btn" data-addr="長野県軽井沢町">軽井沢町</button>
+              <button type="button" class="chip-btn" data-addr="沖縄県宮古島市">宮古島市</button>
+              <button type="button" class="chip-btn" data-addr="広島県府中市">広島県府中市</button>
+            </div>
+          </div>
+
+          <div id="addrResultArea"></div>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <!-- 用語・計算の仕組み解説モーダル -->
+  <div class="modal-backdrop hidden" id="glossaryModal">
+    <div class="modal-card">
+      <div class="modal-head">
+        <h3>📖 用語・計算の仕組みガイド</h3>
+        <button type="button" class="btn-close" id="closeGlossaryBtn">✕</button>
+      </div>
+      <div class="modal-body" id="glossaryBody"></div>
+      <div class="modal-foot">
+        <button type="button" class="btn-primary" id="closeGlossaryFootBtn">閉じる</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="/app.js"></script>
+</body>
+</html>
