@@ -700,6 +700,14 @@ def analyze_address(payload: dict) -> dict:
     }
 
 
+# 貯蓄・支出スタイル定義: (黒字余剰からのゆとり・突発費消費率, 日々のゆとり加算, 表示名)
+SPEND_STYLES: dict[str, tuple[float, float, str]] = {
+    "frugal": (0.10, 0.0, "堅実貯蓄(余剰10%ゆとり費)"),
+    "standard": (0.25, 1.0, "標準バランス(余剰25%ゆとり費)"),
+    "enjoy": (0.40, 2.8, "体験重視(余剰40%ゆとり費)"),
+}
+
+
 def rank_cities(payload: dict) -> dict:
     base_code = resolve_city_code(payload.get("start_city"), DEFAULT_BASE_CODE)
     area = str(payload.get("area_filter", "all"))
@@ -722,6 +730,8 @@ def rank_cities(payload: dict) -> dict:
     inv_ret = max(0.01, min(0.06, float(payload.get("invest_return_pct", 2.0)) / 100.0))
     inf_rate = max(0.0, min(0.04, float(payload.get("inflation_pct", 1.5)) / 100.0))
     aging_on = bool(payload.get("macro_aging_pressure", True))
+    spend_style = str(payload.get("spend_style", "standard"))
+    surplus_spend_rate, spend_hed_bonus, _ = SPEND_STYLES.get(spend_style, SPEND_STYLES["standard"])
     weights = payload.get("weights") or {"money": 35, "time": 20, "infra": 20, "safety": 15, "conn": 10}
     wm_w = float(weights.get("money", 35))
     wt_w = float(weights.get("time", 20))
@@ -828,6 +838,8 @@ def rank_cities(payload: dict) -> dict:
             depop_m = 1.0 + (cn["depop_drag_max"] * (t / 30.0) if aging_on else 0.0)
             housing = (pmt_yr + prop_p * 0.014 * inf) if buy_home else (rent_yr0 * rinf)
             cf = net_inc + ben - (housing + (liv0 * depop_m + car0 + clim0) * inf + trav0 * rinf + juk)
+            if cf > 0:
+                cf *= (1.0 - surplus_spend_rate)
             if t == 0:
                 y1_cf = cf
             nw = nw * (1.0 + inv_ret) + cf if nw > 0 else nw + cf
@@ -854,7 +866,13 @@ def rank_cities(payload: dict) -> dict:
         r3, r4 = sc["r3_infra"], sc["r4_safety"]
         r5 = wb.score_connection(sc["r5_openness"], married, n_ch, age0, False, not is_senior)
         custom = (wm_w * r1 + wt_w * r2 + wi_w * r3 + ws_w * r4 + wc_w * r5) / w_sum
-        outs = wb.compute_outcomes(r1, r1, r2, r3, r4, r5, autonomy_score=86.0 if (work_mode == "remote" or is_fire) else 62.0)
+        ch_eud_b = (3.0 if n_ch == 2 else (4.5 if n_ch >= 3 else 0.0)) if nw > 0 else 0.0
+        outs = wb.compute_outcomes(
+            r1, r1, r2, r3, r4, r5,
+            autonomy_score=86.0 if (work_mode == "remote" or is_fire) else 62.0,
+            hedonic_bonus=spend_hed_bonus if y1_cf > 0 else 0.0,
+            eudaimonic_bonus=ch_eud_b,
+        )
         return {
             "muni_code": mc, "city_name": cn["city_name"], "label": cn["label"],
             "pref_name": cn["pref_name"], "region_block": cn["region_block"],
@@ -981,6 +999,11 @@ def simulate_life_tree(payload: dict) -> dict:
     plan_marry_age = int(payload.get("plan_marry_age", 0))
     plan_child_age = int(payload.get("plan_child_age", 0))
     num_ch_plan = max(0, min(3, int(payload.get("num_children", 1))))
+    if plan_child_age == 0 and num_ch_plan > 0:
+        if married_now:
+            plan_child_age = (start_age - 4) if start_age >= 38 else (start_age + 1)
+        elif plan_marry_age > start_age:
+            plan_child_age = plan_marry_age + 2
     job_type = str(payload.get("job_type", "standard"))
     allow_m = float(payload.get("allowance_man_m", 3.0)) * 10_000.0
     move_age = max(start_age, min(65, int(payload.get("move_age", start_age + 2))))
@@ -998,6 +1021,8 @@ def simulate_life_tree(payload: dict) -> dict:
     inv_ret = max(0.01, min(0.06, float(payload.get("invest_return_pct", 2.0)) / 100.0))
     inf_rate = max(0.0, min(0.04, float(payload.get("inflation_pct", 1.5)) / 100.0))
     aging_on = bool(payload.get("macro_aging_pressure", True))
+    spend_style = str(payload.get("spend_style", "standard"))
+    surplus_spend_rate, spend_hed_bonus, spend_lbl = SPEND_STYLES.get(spend_style, SPEND_STYLES["standard"])
     w_tok_rate = max(0.005, inf_rate * 0.65)
     w_loc_rate = max(0.003, inf_rate * 0.45)
     yrs_to_75 = max(1, 75 - start_age)
@@ -1175,7 +1200,9 @@ def simulate_life_tree(payload: dict) -> dict:
             cum_housing += hous
             cum_edu += edu
             cum_car_clim += car_clim_yr
-            cf = net_inc + ben + ot - (hous + bliv * 12.0 * cn["cpi_ex"] * depop_m * inf + car_clim_yr + edu + s_care)
+            op_cf = net_inc + ben - (hous + bliv * 12.0 * cn["cpi_ex"] * depop_m * inf + car_clim_yr + edu + s_care)
+            lifestyle_extra = op_cf * surplus_spend_rate if op_cf > 0 else 0.0
+            cf = op_cf - lifestyle_extra + ot
             cash = cash * (1.0 + inv_ret) + cf if cash > 0 else cash + cf
             if cash < min_cash:
                 min_cash, min_cash_age = cash, age
@@ -1207,7 +1234,15 @@ def simulate_life_tree(payload: dict) -> dict:
             r2s = wb.score_free_time_sharif(fh, hp)
             r5s = wb.score_connection(sc["r5_openness"], married, len(children), age, p_sup and age >= mv_age, (age < 65 and cur_wm != "full_fire") or (side_active > 0))
             aut = 86.0 if (cur_wm in ("remote", "side_fire") or side_active > 0) else (50.0 if cur_wm == "full_fire" else 58.0)
-            outs = wb.compute_outcomes(r1s, r1s, r2s, sc["r3_infra"], sc["r4_safety"], r5s, aut)
+            n_ch_tot = len(children)
+            ch_eud_b = 0.0
+            if cash >= 0 and n_ch_tot >= 2:
+                ch_eud_b = (5.0 if age >= 50 else 3.2) if n_ch_tot == 2 else (6.8 if age >= 50 else 4.5)
+            hed_b = spend_hed_bonus if op_cf > 0 else 0.0
+            outs = wb.compute_outcomes(
+                r1s, r1s, r2s, sc["r3_infra"], sc["r4_safety"], r5s, aut,
+                hedonic_bonus=hed_b, eudaimonic_bonus=ch_eud_b,
+            )
             yr_r2.append(r2s); yr_r3.append(sc["r3_infra"]); yr_r4.append(sc["r4_safety"]); yr_r5.append(r5s)
             yr_hed.append(outs["hedonic"]); yr_eud.append(outs["eudaimonic"]); yr_fh.append(fh)
             if any(0 <= ca <= 11 for ca in c_ages):
@@ -1218,7 +1253,11 @@ def simulate_life_tree(payload: dict) -> dict:
         eff_min_cash = min_cash if is_bankrupt else max(0.0, min_cash)
         r1f = wb.score_money_lifetime(snaps.get(75, 0.0), eff_min_cash)
         hed = statistics.mean(yr_hed)
-        eud = statistics.mean(yr_eud) * 0.70 + wb.compute_outcomes(r1f, r1f, statistics.mean(yr_r2), statistics.mean(yr_r3), statistics.mean(yr_r4), statistics.mean(yr_r5))["eudaimonic"] * 0.30
+        end_ch_eud = (5.0 if len(children) == 2 else (6.8 if len(children) >= 3 else 0.0)) if (not is_bankrupt) else 0.0
+        eud = statistics.mean(yr_eud) * 0.70 + wb.compute_outcomes(
+            r1f, r1f, statistics.mean(yr_r2), statistics.mean(yr_r3), statistics.mean(yr_r4), statistics.mean(yr_r5),
+            eudaimonic_bonus=end_ch_eud,
+        )["eudaimonic"] * 0.30
         overall = math.sqrt(max(0.0, hed) * max(0.0, eud))
         return {
             "id": bid, "label": label, "tag": tag, "end_city": cn["label"],
@@ -1373,7 +1412,7 @@ def simulate_life_tree(payload: dict) -> dict:
         insights.append(f"⏰ 子育て時間の注意：{low_free[0]['label']}は子育て期の1日自由時間が **{low_free[0]['free_h_child']}時間（時間貧困レッドゾーン）**に落ち込みます。")
 
     macro_summary = (
-        f"運用年{inv_ret*100:.1f}%（下限1.0%）／物価年{inf_rate*100:.1f}%／"
+        f"運用年{inv_ret*100:.1f}%（下限1.0%）／物価年{inf_rate*100:.1f}%／支出: {spend_lbl}／"
         f"{'30〜40年人口減少・年金目減り・介護1.5倍反映' if aging_on else '現行制度固定'}"
     )
     if inv_ret <= inf_rate:

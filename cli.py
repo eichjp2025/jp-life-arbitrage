@@ -87,6 +87,7 @@ def cmd_rank(args: argparse.Namespace) -> None:
         "invest_return_pct": args.inv_ret,
         "inflation_pct": args.inf,
         "macro_aging_pressure": not args.no_aging,
+        "spend_style": args.spend_style,
         "weights": {
             "money": args.w_money, "time": args.w_time, "infra": args.w_infra,
             "safety": args.w_safety, "conn": args.w_conn,
@@ -143,6 +144,7 @@ def cmd_tree(args: argparse.Namespace) -> None:
         "invest_return_pct": args.inv_ret,
         "inflation_pct": args.inf,
         "macro_aging_pressure": not args.no_aging,
+        "spend_style": args.spend_style,
     }
     res = engine.simulate_life_tree(payload)
     if args.json:
@@ -204,6 +206,7 @@ def main() -> None:
     p_rk.add_argument("--min-sust", type=float, default=0)
     p_rk.add_argument("--inv-ret", type=float, default=2.0, help="資産運用利回り%%（下限1.0%%）")
     p_rk.add_argument("--inf", type=float, default=1.5, help="インフレ率%%")
+    p_rk.add_argument("--spend-style", default="standard", choices=["frugal", "standard", "enjoy"], help="貯蓄・支出方針（frugal=余剰10%%ゆとり/standard=25%%/enjoy=40%%）")
     p_rk.add_argument("--no-aging", action="store_true", help="30〜40年人口減少・年金目減り・介護1.5倍を無効化")
     p_rk.add_argument("--w-money", type=float, default=30)
     p_rk.add_argument("--w-time", type=float, default=20)
@@ -239,6 +242,7 @@ def main() -> None:
     p_tr.add_argument("--car", default="auto", choices=["auto", "max1", "zero"])
     p_tr.add_argument("--inv-ret", type=float, default=2.0)
     p_tr.add_argument("--inf", type=float, default=1.5)
+    p_tr.add_argument("--spend-style", default="standard", choices=["frugal", "standard", "enjoy"], help="貯蓄・支出方針（frugal=堅実貯蓄/standard=標準/enjoy=体験重視）")
     p_tr.add_argument("--no-aging", action="store_true")
     p_tr.add_argument("--json", action="store_true")
     p_tr.set_defaults(func=cmd_tree)

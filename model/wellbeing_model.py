@@ -148,16 +148,19 @@ def calc_daily_free_hours(
         work_h = (work_min_day / 60.0) * 1.24 + (0.8 if has_side_business else 0.0)
         commute_h = (commute_rt_min * office_days_wk) / 60.0 / 7.0
 
-    # 家事・育児（1人当たり負担：夫婦共働き想定で1人分を計上）
+    # 家事・育児（1人当たり負担：夫婦共働き想定。2人目以降は食事・送迎・遊びの重複で規模の経済を反映）
     housework_h = 1.6 if not married else 1.9
-    childcare_h = 0.0
+    care_items: list[float] = []
     for ca in children_ages:
         if 0 <= ca <= 5:
-            childcare_h += 2.4
+            care_items.append(2.4)
         elif 6 <= ca <= 11:
-            childcare_h += 1.4
+            care_items.append(1.4)
         elif 12 <= ca <= 17:
-            childcare_h += 0.6
+            care_items.append(0.6)
+    care_items.sort(reverse=True)
+    care_weights = (1.0, 0.45, 0.30)
+    childcare_h = sum(h * (care_weights[i] if i < len(care_weights) else 0.25) for i, h in enumerate(care_items))
     if parent_support:
         childcare_h *= 0.60
 
@@ -214,9 +217,10 @@ def score_connection(
     if married:
         personal += 28.0
     if num_children > 0:
-        # 子育て期は+14、50歳以降の長期・老後孤立防止として+22（最大2人分まで逓減加算）
+        # 子育て期は+14、50歳以降の長期・老後孤立防止として+22（2人目+7・3人目+4で家族の厚みを反映）
         child_base = 22.0 if age >= 50 else 14.0
-        personal += child_base + min(1, num_children - 1) * 5.0
+        extra_ch = (7.0 if num_children >= 2 else 0.0) + (4.0 if num_children >= 3 else 0.0)
+        personal += child_base + extra_ch
     if parent_support:
         personal += 14.0
     if has_work_or_role:
@@ -236,6 +240,8 @@ def compute_outcomes(
     r4_safety: float,
     r5_connection: float,
     autonomy_score: float = 60.0,
+    hedonic_bonus: float = 0.0,
+    eudaimonic_bonus: float = 0.0,
 ) -> dict[str, float]:
     """5客観リソース → 2つの幸福アウトカム（日々のゆとり / 人生の充実）＆総合バランス."""
     hedonic = clamp(
@@ -243,6 +249,7 @@ def compute_outcomes(
         + r2_time * 0.35
         + r3_infra * 0.15
         + r4_safety * 0.20
+        + hedonic_bonus
     )
     eudaimonic = clamp(
         r1_money_long * 0.25
@@ -250,6 +257,7 @@ def compute_outcomes(
         + r3_infra * 0.20
         + r4_safety * 0.10
         + autonomy_score * 0.10
+        + eudaimonic_bonus
     )
     overall = math.sqrt(max(0.0, hedonic) * max(0.0, eudaimonic))
     return {
