@@ -1266,14 +1266,15 @@ def simulate_life_tree(payload: dict) -> dict:
             run_branch("B5", f"if 31歳結婚→33歳子1人→34歳で「{cand_a_lbl}」へ（両方リモート）", "結婚＋リモート", to_code=cand_a_code, wm="remote", mv_age=34, custom_marry_age=31, custom_child_age=33, override_num_children=1),
         ]
     elif persona_id == "uc3_pre30_uturn" or (28 <= start_age <= 32):
-        fam_lbl = "結婚・子あり・公立" if (married_now or plan_marry_age > start_age) else "独身継続"
+        edu_lbl = "中受" if juken_on else "公立"
+        fam_lbl = f"結婚・子あり・{edu_lbl}" if (married_now or plan_marry_age > start_age) else "独身継続"
         branches = [
-            run_branch("B0", f"【基準】{start_label}継続（{fam_lbl}）", "基準", juken=False),
-            run_branch("B1", f"if ずっと{start_label}・独身継続（結婚・子どもなし比較）", "独身比較", force_single=True, juken=False) if (married_now or plan_marry_age > start_age) else run_branch("B1", f"if {start_age + 2}歳結婚→{start_age + 4}歳子1人（{start_label}継続）", "結婚・子あり比較", custom_marry_age=start_age + 2, custom_child_age=start_age + 4, override_num_children=1, juken=False),
+            run_branch("B0", f"【基準】{start_label}継続（{fam_lbl}）", "基準", juken=juken_on),
+            run_branch("B1", f"if ずっと{start_label}・独身継続（結婚・子どもなし比較）", "独身比較", force_single=True, juken=False) if (married_now or plan_marry_age > start_age) else run_branch("B1", f"if {start_age + 2}歳結婚→{start_age + 4}歳子1人（{start_label}継続）", "結婚・子あり比較", custom_marry_age=start_age + 2, custom_child_age=start_age + 4, override_num_children=1, juken=juken_on),
             run_branch("B2", f"if {move_age}歳で即「{cand_b_lbl}」へ地場転職Uターン{sup_lbl}", "早期・地元B", to_code=cand_b_code, wm="local_job", mv_age=move_age, p_sup=parent_sup, juken=False),
             run_branch("B3", f"if【二段階移住】35歳まで東京で昇給→「{cand_a_lbl}」リモート移住", "35歳二段階", to_code=cand_a_code, wm="remote", mv_age=max(start_age + 3, 35), juken=False),
             run_branch("B4", f"if【二段階Uターン】35歳で「{cand_b_lbl}」リモート＋リノベ{side_lbl}{sup_lbl}", "複合コンボ", to_code=cand_b_code, wm="remote", mv_age=max(start_age + 3, 35), buy=True, buy_mult=0.60, side_yr=side_inc_yr, p_sup=parent_sup, juken=False),
-            run_branch("B5", f"if 足立区継続→{max(start_age + 2, 36)}歳持家（東京1.83倍カーブ維持）", "都内持家", to_code=None, wm="office_tokyo", buy=True, buy_age=max(start_age + 2, 36), juken=False) if start_code == "13121" else run_branch("B5", f"if {max(start_age + 1, 31)}歳で「足立区」移動→{max(start_age + 2, 36)}歳持家（東京1.83倍カーブ維持）", "都内持家", to_code="13121", wm="office_tokyo", mv_age=max(start_age + 1, 31), buy=True, buy_age=max(start_age + 2, 36), juken=False),
+            run_branch("B5", f"if 足立区継続→{max(start_age + 2, 36)}歳持家（東京1.83倍カーブ維持）", "都内持家", to_code=None, wm="office_tokyo", buy=True, buy_age=max(start_age + 2, 36), juken=juken_on) if start_code == "13121" else run_branch("B5", f"if {max(start_age + 1, 31)}歳で「足立区」移動→{max(start_age + 2, 36)}歳持家（東京1.83倍カーブ維持）", "都内持家", to_code="13121", wm="office_tokyo", mv_age=max(start_age + 1, 31), buy=True, buy_age=max(start_age + 2, 36), juken=juken_on),
             run_branch("B6", f"if 35歳「小田原市」リモート＋{max(40, rto_age or 40)}歳RTO→週2新幹線", "RTO保険", to_code="14206", wm="remote", mv_age=max(start_age + 3, 35), rto_a=max(40, rto_age or 40), juken=False),
         ]
     elif persona_id == "uc4_35_crossroads" or (33 <= start_age <= 38):
